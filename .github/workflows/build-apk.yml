@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,7 +25,16 @@ jobs:
       - name: Build Debug APK
         working-directory: BiliKuaishouAndroid
         run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BiliKuaishouDownloader-APK
-          path: BiliKuaishouAndroid/app/build/outputs/apk/debug/*.apk
+      - name: Publish APK to Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK_FILE=$(ls BiliKuaishouAndroid/app/build/outputs/apk/debug/*.apk | head -n 1)
+          cp "$APK_FILE" BiliKuaishouDownloader.apk
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest BiliKuaishouDownloader.apk --clobber
+          else
+            gh release create latest BiliKuaishouDownloader.apk \
+              --title "最新版安卓安装包" \
+              --notes "点击下方 Assets 中的 BiliKuaishouDownloader.apk 直接下载安装。"
+          fi
